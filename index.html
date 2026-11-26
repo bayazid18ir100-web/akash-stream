@@ -80,6 +80,23 @@ main{max-width:1100px;margin:0 auto;padding:10px 12px 90px}
 #splash .sp-ver{position:absolute;bottom:calc(28px + env(safe-area-inset-bottom));font-size:12px;color:#8ea6d1}
 @keyframes spBar{0%{transform:translateX(-110%)}100%{transform:translateX(320%)}}
 @keyframes spIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+/* channel loading screen */
+.ld{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;background:radial-gradient(ellipse at 20% 0%,rgba(34,211,238,.16),transparent 55%),radial-gradient(ellipse at 90% 100%,rgba(124,92,255,.14),transparent 55%),#07122b;opacity:0;pointer-events:none;transition:opacity .35s ease}
+.ld.on{opacity:1}
+.ld-wrap{position:relative;width:112px;height:112px;display:flex;align-items:center;justify-content:center}
+.ld-ring{position:absolute;inset:0;border-radius:50%;border:3px solid rgba(34,211,238,.16);border-top-color:#22d3ee;border-right-color:#14b8a6;animation:ldSpin 1s linear infinite}
+.ld-logo{width:76px;height:76px;border-radius:20px;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:0 6px 22px rgba(0,0,0,.45)}
+.ld-logo img{width:100%;height:100%;object-fit:contain;display:none}
+.ld-logo span{font-size:34px;font-weight:700;color:#0b1b3a;display:none}
+.ld-name{max-width:86%;font-size:17px;font-weight:700;color:#eaf2ff;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ld-sub{font-size:13px;color:#8ea6d1;text-align:center;padding:0 16px}
+.ld-sub b{display:inline-block;animation:ldDot 1.2s infinite}
+.ld-sub b:nth-child(2){animation-delay:.2s}.ld-sub b:nth-child(3){animation-delay:.4s}
+.spin{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;border:4px solid rgba(255,255,255,.25);border-top-color:#22d3ee;animation:ldSpin .8s linear infinite;z-index:4;display:none;pointer-events:none}
+.spin.on{display:block}
+@keyframes ldSpin{to{transform:rotate(360deg)}}
+@keyframes ldDot{0%,60%,100%{opacity:.25}30%{opacity:1}}
+@media(max-height:330px){.ld-wrap{width:92px;height:92px}.ld-logo{width:62px;height:62px}.ld-name{font-size:15px}}
 body.light{--bg:#f1f5fb;--card:#fff;--line:#cdd8ea;--tx:#0b1b3a;--mut:#5a6f94;--cy:#0891b2}
 .card.sel .lg{border:2px solid var(--or);box-shadow:0 0 0 2px rgba(255,159,67,.35)}
 .mv{display:flex;gap:10px;justify-content:center}.mv button{padding:2px 12px;font-size:13px}
@@ -135,7 +152,7 @@ body.tv.tvfs .player{width:100vw;height:100vh;aspect-ratio:auto}
 <button class="ib" id="hBtn" aria-label="Favourites">❤️</button>
 <button class="ib" id="aBtn" aria-label="Admin">⚙️</button>
 </header>
-<div class="player"><video id="v" controls playsinline controlsList="nofullscreen"></video><div class="hud" id="hud"></div><div class="pbtn"><button class="fitb" id="fitBtn" aria-label="Video fit" title="Video fit">↔</button><button class="fitb fsb" id="fsBtn" aria-label="Fullscreen" title="Fullscreen">⛶</button></div>
+<div class="player"><video id="v" controls playsinline controlsList="nofullscreen" poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></video><div class="ld" id="ld"><div class="ld-wrap"><div class="ld-ring"></div><div class="ld-logo"><img id="ldImg" alt=""><span id="ldLet"></span></div></div><div class="ld-name" id="ldName"></div><div class="ld-sub" id="ldSub"></div></div><div class="spin" id="spin"></div><div class="hud" id="hud"></div><div class="pbtn"><button class="fitb" id="fitBtn" aria-label="Video fit" title="Video fit">↔</button><button class="fitb fsb" id="fsBtn" aria-label="Fullscreen" title="Fullscreen">⛶</button></div>
 <div class="cbar" id="cbar"><button id="cPrev" aria-label="Previous channel">⏮</button><button id="cPlay" aria-label="Play or pause">⏸</button><button id="cNext" aria-label="Next channel">⏭</button><span class="cn" id="cName"></span><button id="cMute" aria-label="Mute">🔊</button><button id="cFit" aria-label="Video fit" title="Video fit">↔</button><button id="cFs" aria-label="Fullscreen">⛶</button></div><div class="msg" id="msg"><img src="mark.svg" alt=""><div>Welcome to Akash Stream<br>Select a channel</div></div></div>
 <div class="nowbar"><div class="now" id="now">Nothing is playing</div>
 <button class="nb" id="repBtn" aria-label="Report broken channel">⚠️</button>
@@ -397,6 +414,22 @@ function autoStart(){
   const list=chans.filter(c=>match(tab,c));
   if(!list.length)return;
   autoDone=true;play(list[0],true)}
+// ===== Channel loading screen (logo + name + spinner) =====
+let ldT=null,ldStarted=false;
+const dots="<b>.</b><b>.</b><b>.</b>";
+function ldShow(c,auto){
+  const g=i=>document.getElementById(i);
+  ldStarted=false;clearTimeout(ldT);ldSpin(false);
+  g("ld").className="ld on";
+  g("ldName").textContent=c.name||"";
+  const img=g("ldImg"),let_=g("ldLet");
+  let_.textContent=String(c.name||"?").trim().charAt(0).toUpperCase();
+  const letter=()=>{img.style.display="none";let_.style.display="block"};
+  if(c.logo){let_.style.display="none";img.style.display="block";img.onerror=letter;img.src=c.logo}else letter();
+  g("ldSub").innerHTML=(auto?"অন্য লিংক চেষ্টা হচ্ছে":"লোড হচ্ছে")+dots;
+  ldT=setTimeout(()=>{g("ldSub").innerHTML="নেট ধীর, একটু অপেক্ষা করুন"+dots},7000)}
+function ldHide(){ldStarted=true;clearTimeout(ldT);const e=document.getElementById("ld");if(e)e.className="ld"}
+function ldSpin(on){const e=document.getElementById("spin");if(e)e.classList.toggle("on",!!on)}
 function tryPlay(v){
   v.play().catch(()=>{
     v.muted=true;autoMuted=true;
@@ -407,7 +440,7 @@ function play(c,auto){
   try{localStorage.setItem(lastKey,c.url)}catch(e){}
   clearTimeout(stallTimer);
   cur=c;const v=$("v");document.body.classList.add("playing");
-  $("msg").style.display="none";
+  $("msg").style.display="none";ldShow(c,auto);
   $("now").innerHTML="Playing: <b></b>";$("now").querySelector("b").textContent=c.name;if(TV&&tvfs)toast(c.name);
   if(hls){hls.destroy();hls=null}
   let failed=false;
@@ -420,8 +453,8 @@ function play(c,auto){
     if(autoSkips<MAX_SKIPS){for(let k=1;k<=list.length;k++){const x=list[(Math.max(i,-1)+k+list.length)%list.length];if(x&&!tried.has(x.url)){next=x;break}}}
     if(next){autoSkips++;toast("Not working: "+c.name+w+" - next: "+next.name);play(next,true);
       setTimeout(()=>{const el=document.querySelector(".card.on");if(el)el.scrollIntoView({block:"center",behavior:"smooth"})},100);return}
-    $("msg").style.display="flex";$("msg").textContent=(autoSkips>=MAX_SKIPS?"Many channels are not working. Check your internet or pick a channel.":t)+w};
-  const ok=()=>{clearTimeout(stallTimer);autoSkips=0;requestWake()};
+    ldHide();$("msg").style.display="flex";$("msg").textContent=(autoSkips>=MAX_SKIPS?"Many channels are not working. Check your internet or pick a channel.":t)+w};
+  const ok=()=>{clearTimeout(stallTimer);autoSkips=0;requestWake();ldHide()};
   v.onplaying=ok;v.onloadeddata=ok;
   stallTimer=setTimeout(()=>{if(v.readyState<2)fail("Stream is not responding")},15000);
   const httpOnly=location.protocol==="https:"&&c.url.startsWith("http://")&&!INAPP;
@@ -724,6 +757,8 @@ $("cFit").onclick=cycleFit;
 $("cFs").onclick=()=>$("fsBtn").click();
 const pIcon=()=>{$("cPlay").textContent=vid.paused?"▶":"⏸"},mIcon=()=>{$("cMute").textContent=(vid.muted||vid.volume===0)?"🔇":"🔊"};
 ["play","pause","playing"].forEach(e=>vid.addEventListener(e,pIcon));vid.addEventListener("volumechange",mIcon);pIcon();mIcon();updMode();
+["waiting","stalled"].forEach(e=>vid.addEventListener(e,()=>{if(ldStarted)ldSpin(true)}));
+["playing","canplay","pause","emptied"].forEach(e=>vid.addEventListener(e,()=>ldSpin(false)));
 
 // ===== Cloud favourites =====
 async function syncFavs(){
